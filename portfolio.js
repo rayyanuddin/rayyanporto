@@ -1,16 +1,4 @@
 const $ = selector => document.querySelector(selector);
-// The same motion mode is available on touch and desktop, with a per-site opt-out.
-const motionButton=$('#motion');
-let reduced=false;
-try { reduced=localStorage.getItem('portfolio-motion')==='paused'; } catch {}
-function updateMotionButton(){
-  document.documentElement.classList.toggle('paused',reduced);
-  const label=reduced?'Play animations':'Pause animations';
-  motionButton.title=label;
-  motionButton.setAttribute('aria-label',label);
-  motionButton.textContent=reduced?'▶':'Ⅱ';
-}
-updateMotionButton();
 const badges=[...document.querySelectorAll('.icons i')];
 const drift=[[-.05,.09],[.04,.14],[.045,.08],[-.02,.13],[-.04,.16],[.03,.06]];
 
@@ -29,7 +17,7 @@ const projects=[
 ];
 const modal=$('dialog');
 function openProject([title,,image,,description,stack,url]){
-  const demo=url?'<a class="button" href="'+url+'" target="_blank" rel="noopener">'+(image==='blu-reels'?'Watch Reels':'Visit website')+' ↗</a>':'';
+  const demo=url?'<a class="button" href="'+url+'" target="_blank" rel="noopener">'+(image==='blu-reels'?'Watch Reels':'Visit website')+'</a>':'';
   $('dialog>div').innerHTML='<img src="assets/'+image+'.jpg" alt="'+title+' preview"><div><h3 id="projectTitle">'+title+'</h3><p>'+description+'</p><small>'+stack+'</small>'+demo+'</div>';
   modal.classList.toggle('reel',image==='blu-reels');
   modal.showModal();
@@ -43,7 +31,7 @@ projects.forEach(project=>{
     const preview='<img width="1100" height="660" src="assets/'+image+'.jpg" alt="">';
     if(image==='blu-reels')card.classList.add('reel');
     if(image==='academy')card.classList.add('academy');
-    card.innerHTML=preview+(target==='.grid'?'<b>'+title+'</b><small>'+subtitle+'</small>':'<small>'+title+' ↗</small>');
+    card.innerHTML=preview+(target==='.grid'?'<b>'+title+'</b><small>'+subtitle+'</small>':'<small>'+title+'</small>');
     card.onclick=()=>openProject(project);
     $(target).append(card);
   }
@@ -182,7 +170,7 @@ function measure(){
   paint();
 }
 function distanceAt(y){
-  if(reduced||y>=stops[stops.length-1].scroll)return total;
+  if(y>=stops[stops.length-1].scroll)return total;
   if(y<=0)return 0;
   const i=stops.findIndex(p=>p.scroll>y);
   const a=stops[i-1],b=stops[i],span=b.scroll-a.scroll;
@@ -199,8 +187,8 @@ function paint(){
   tip.style.opacity=length>8?1:0;
   const {growth,edits,contactme}=layout;
   const loop=clamp((length-loopStart)/(loopEnd-loopStart));
-  instagram.style.transform='translate(-50%,-50%) scale('+(reduced?1:.65+.35*loop)+')';
-  instagram.style.opacity=reduced?1:.4+.6*loop;
+  instagram.style.transform='translate(-50%,-50%) scale('+(.65+.35*loop)+')';
+  instagram.style.opacity=.4+.6*loop;
   const progress=clamp((length-chartStart)/(chartEnd-chartStart));
   const number=String(Math.round(progress*projects.length)).padStart(2,'0');
   if($('#growth strong').textContent!==number)$('#growth strong').textContent=number;
@@ -213,31 +201,25 @@ function paint(){
   const heading={home:'Rayyanuddin A',journey:'Journey',growth:'My work',results:'Experience',projects:'Projects',reels:'Reels',edits:'Gallery',skills:'Tools',contactme:'Contact'}[label];
   if(heading&&$('header>a').textContent!==heading)$('header>a').textContent=heading;
   $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
-  if(!reduced){
-    const heroProgress=clamp(y/layout.home.height);
-    $('h1').style.transform='translate3d('+(-heroProgress*innerWidth*.53)+'px,0,0) rotate(-1deg)';
-    $('.portrait').style.transform='translate3d(0,'+heroProgress*layout.home.height*.025+'px,0)';
-    badges.forEach((badge,index)=>{
-      const [dx,dy]=drift[index];
-      badge.style.transform='translate3d('+heroProgress*innerWidth*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
-    });
-  }
-  if(!reduced){
-    const entry=clamp((y+h-layout.journey.top)/(h*.7));
-    $('#journey>div').style.transform='translateY('+(1-entry)*90+'px)';
-    $('#journey aside').style.transform='translateY('+(1-entry)*160+'px)';
-    const cards=clamp((y+h-layout.projects.top)/(h*.65));
-    $('.grid').style.transform='translateY('+(1-cards)*90+'px)';
-  }
+  const heroProgress=clamp(y/layout.home.height);
+  $('h1').style.transform='translate3d('+(-heroProgress*innerWidth*.53)+'px,0,0) rotate(-1deg)';
+  $('.portrait').style.transform='translate3d(0,'+heroProgress*layout.home.height*.025+'px,0)';
+  badges.forEach((badge,index)=>{
+    const [dx,dy]=drift[index];
+    badge.style.transform='translate3d('+heroProgress*innerWidth*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
+  });
+  const entry=clamp((y+h-layout.journey.top)/(h*.7));
+  $('#journey>div').style.transform='translateY('+(1-entry)*90+'px)';
+  $('#journey aside').style.transform='translateY('+(1-entry)*160+'px)';
+  const cards=clamp((y+h-layout.projects.top)/(h*.65));
+  $('.grid').style.transform='translateY('+(1-cards)*90+'px)';
   const t=clamp((y-edits.top)/Math.max(1,edits.height-edits.stage));
-  if(!reduced)$('#edits h2').style.transform='translateX('+(.5-t)*12+'vw)';
-  if(!reduced){
-    galleryCards.forEach((card,index)=>{
-      const phase=clamp((t*edits.distance-edits.cardTops[index]+edits.stage*.75)/edits.stage);
-      const swing=Math.sin(phase*Math.PI);
-      card.style.transform='translateY('+((index%2?1:-1)*swing*edits.stage*.055)+'px) rotate('+((index%2?-1:1)*swing*4)+'deg)';
-    });
-  }else galleryCards.forEach(card=>card.style.removeProperty('transform'));
+  $('#edits h2').style.transform='translateX('+(.5-t)*12+'vw)';
+  galleryCards.forEach((card,index)=>{
+    const phase=clamp((t*edits.distance-edits.cardTops[index]+edits.stage*.75)/edits.stage);
+    const swing=Math.sin(phase*Math.PI);
+    card.style.transform='translateY('+((index%2?1:-1)*swing*edits.stage*.055)+'px) rotate('+((index%2?-1:1)*swing*4)+'deg)';
+  });
   gallery.style.transform='translate3d(0,'+(edits.stage*.13-t*edits.distance)+'px,0)';
 }
 // Scroll events are already delivered before paint. Avoid queuing a second frame.
@@ -300,7 +282,6 @@ function reset(){
     return body;
   });
   Composite.add(engine.world,bodies);
-  if(reduced)for(let i=0;i<240;i++)Engine.update(engine,step);
   drawBodies();
 }
 function drawBodies(){
@@ -334,20 +315,8 @@ if(window.ResizeObserver)new ResizeObserver(reset).observe(field);
 else addEventListener('resize',reset);
 if(document.fonts)document.fonts.ready.then(reset);else reset();
 $('#drop').onclick=reset;
-return reset;
 }
-const resetTools=window.Matter?initTools():()=>{};
-motionButton.onclick=()=>{
-  reduced=!reduced;
-  updateMotionButton();
-  try { localStorage.setItem('portfolio-motion',reduced?'paused':'playing'); } catch {}
-  for(const selector of ['h1','.portrait','#journey>div','#journey aside','.grid','#edits h2']){
-    $(selector).style.removeProperty('transform');
-  }
-  badges.forEach(badge=>badge.style.removeProperty('transform'));
-  resetTools();
-  requestMeasure();
-};
+if(window.Matter)initTools();
 
 const films=[
   ['coach','So You Just Coach?','Character transitions','0:22'],
@@ -382,7 +351,7 @@ function playFilm(index){
     video.removeAttribute('src');
     video.load();
     video.hidden=true;
-    video.insertAdjacentHTML('afterend','<section class="instagram-post"><iframe title="'+title+' by Blu Media" src="'+post+'embed/" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe><a href="'+post+'" target="_blank" rel="noopener">Open on Instagram ↗</a></section>');
+    video.insertAdjacentHTML('afterend','<section class="instagram-post"><iframe title="'+title+' by Blu Media" src="'+post+'embed/" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe><a href="'+post+'" target="_blank" rel="noopener">Open on Instagram</a></section>');
     if(!player.open)player.showModal();
     return;
   }
