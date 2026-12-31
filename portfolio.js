@@ -1,12 +1,8 @@
 const $ = selector => document.querySelector(selector);
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 let reduced = motion.matches;
-['react','js','node-js','html5','css3-alt','github'].forEach((icon,i)=>{
-  const badge=document.createElement('i');
-  badge.style.setProperty('--icon','url(assets/'+icon+'.svg)');
-  badge.style.setProperty('--color',['#62daff','#ffd633','#83d561','#ff623a','#45abff','white'][i]);
-  $('.icons').append(badge);
-});
+const badges=[...document.querySelectorAll('.icons i')];
+const drift=[[-.05,.09],[.04,.14],[.045,.08],[-.02,.13],[-.04,.16],[.03,.06]];
 
 const categories=['All','Web apps','Websites','Portfolio','Social media'];
 const projects=[
@@ -158,7 +154,10 @@ function paint(){
     const heroProgress=clamp(y/layout.home.height);
     $('h1').style.translate=-heroProgress*innerWidth*.53+'px 0';
     $('.portrait').style.translate='0 '+heroProgress*layout.home.height*.025+'px';
-    $('.icons').style.setProperty('--shift',-heroProgress*layout.home.height*.09+'px');
+    badges.forEach((badge,index)=>{
+      const [dx,dy]=drift[index];
+      badge.style.transform='translate3d('+heroProgress*innerWidth*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
+    });
   }
   if(!reduced){
     const entry=clamp((y+h-layout.journey.top)/(h*.7));
@@ -265,7 +264,7 @@ motion.addEventListener('change',()=>{
   for(const selector of ['h1','.portrait','#journey>div','#journey aside','.grid','#edits h2']){
     $(selector).style.removeProperty('translate');
   }
-  $('.icons').style.removeProperty('--shift');
+  badges.forEach(badge=>badge.style.removeProperty('transform'));
   reset();
   requestMeasure();
 });
@@ -330,5 +329,3 @@ player.onclose=()=>{
 };
 $('#player footer button:first-child').onclick=()=>playFilm(filmIndex-1);
 $('#player footer button:last-child').onclick=()=>playFilm(filmIndex+1);
-
-
