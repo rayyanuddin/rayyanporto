@@ -56,6 +56,15 @@ const line=$('#line'), tip=$('#tip'), gallery=$('.gallery');
 const clamp=x=>Math.min(1,Math.max(0,x));
 const sections=[...document.querySelectorAll('main>section')];
 let stops=[],total=0,layout={},pending=false;
+const thread=$('#thread'), track=$('#track');
+const instagram=document.createElement('a');
+instagram.className='journey-social';
+instagram.href='https://www.instagram.com/blumedia.in/reels/';
+instagram.setAttribute('aria-label','Blu Media Instagram reels');
+instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replaceAll('insta','journeyGradient');
+$('#journey').append(instagram);
+const galleryCards=[...gallery.children];
+let band=-1,bandHeight,loopStart,loopEnd,chartStart,chartEnd;
 function measure(){
   const w=$('main').clientWidth, h=$('#home').offsetHeight;
   const mobile=getComputedStyle($('#home')).getPropertyValue('--stacked').trim()==='1';
@@ -91,26 +100,47 @@ function measure(){
   layout={};
   for(const el of sections)layout[el.id]={top:el.offsetTop,height:el.offsetHeight};
   layout.edits.stage=stage;
+  layout.edits.cardTops=galleryCards.map(card=>card.offsetTop);
   layout.edits.distance=Math.max(0,gallery.offsetHeight-stage*.551);
+  // The ribbon scrolls natively with the content. Keep only a few screens of SVG painted.
+  band=-1;
+  bandHeight=Math.max(stage,innerHeight);
+  thread.style.height=Math.min(bandHeight*3,$('main').offsetHeight)+'px';
   const maxScroll=Math.max(1,$('main').offsetHeight-innerHeight);
+  const anchor=stage*.7;
   function curve(id,points,at){
     const {top,height}=layout[id];
     const numbers=points.map((v,i)=>i%2?top+height*v:w*v);
     d+=' C '+numbers.join(' ');
     line.setAttribute('d',d);
     total=line.getTotalLength();
-    stops.push({scroll:Math.min(maxScroll,Math.max(stops.at(-1).scroll+1,top+height*at-innerHeight*.7)),length:total});
+    stops.push({scroll:Math.min(maxScroll,Math.max(stops.at(-1).scroll+1,top+height*at-anchor)),length:total});
   }
-  curve('journey',[.95,.31,.11,-.12,.11,.29],.3);
-  curve('journey',[.11,.49,.02,.47,.06,.65],.65);
-  curve('growth',[.07,-.1,.05,.58,.06,.83],.54);
-  curve('growth',[.07,1.01,.46,.66,.55,.65],.81);
-  curve('growth',[.78,.62,.94,.25,.95,.53],1);
-  
+  const cx=mobile ? .092 : .11, cy=.35;
+  const rx=mobile ? .058 : .062, ry=w*rx/layout.journey.height;
+  instagram.style.left=cx*100+'%';
+  instagram.style.top=cy*100+'%';
+  curve('journey',[.95,.32,cx,-.14,cx,cy-ry],cy-ry);
+  loopStart=total;
+  // Two half circles, ending with a tail that leads into the chart.
+  curve('journey',[cx+rx*1.333,cy-ry,cx+rx*1.333,cy+ry,cx,cy+ry],cy+.035);
+  curve('journey',[cx-rx*1.333,cy+ry,cx-rx*1.333,cy-ry,cx,cy-ry],cy+.13);
+  loopEnd=total;
+  curve('journey',[cx+rx*1.333,cy-ry,cx+rx*1.333,cy+ry,cx,cy+ry],cy+.22);
+  curve('journey',[.06,cy+ry+.02,.06,.58,.06,.69],.69);
+  curve('growth',[.06,-.16,.06,.68,.06,.83],.44);
+  chartStart=total;
   const base=layout.growth;
-  $('#slope path').setAttribute('d','M 0 '+(base.top+base.height*.83)+' L '+(w*.06)+' '+(base.top+base.height*.83)+d.split(' C ').slice(-2).map(c=>' C '+c).join(' ')+' H '+w+' V '+(base.top+base.height)+' H 0 Z');
+  const start=d.length;
+  curve('growth',[.065,.95,.17,.85,.28,.79],.56);
+  curve('growth',[.38,.74,.42,.67,.51,.67],.65);
+  curve('growth',[.56,.67,.52,.54,.58,.52],.73);
+  curve('growth',[.69,.46,.78,.48,.86,.43],.83);
+  curve('growth',[.91,.42,.95,.31,.95,.43],.96);
+  chartEnd=total;
+  $('#slope path').setAttribute('d','M 0 '+(base.top+base.height*.83)+' H '+(w*.06)+d.slice(start)+' H '+w+' V '+(base.top+base.height)+' H 0 Z');
   $('#slope path').setAttribute('transform','translate(0 '+(-base.top)+')');
-  curve('results',[.97,-.2,.95,.22,.95,.39],.4);
+  curve('results',[.95,-.13,.95,.22,.95,.39],.4);
   const gap=($('#results>h3').offsetTop - w*.055)/layout.results.height;
   curve('results',[.96,gap,.97,gap,.72,gap],gap);
   curve('results',[.28,gap,.04,gap-.02,.04,gap+.055],gap+.09);
@@ -127,14 +157,21 @@ function measure(){
   curve('contactme',[.96,.84,.79,.84,.76,.84],2);
   // Spread the last bends over the available scroll range even on short viewports.
   stops.at(-1).scroll=maxScroll;
-  for(let i=stops.length-2;i>0;i--)stops[i].scroll=Math.min(stops[i].scroll,stops[i+1].scroll-innerHeight*.14);
+  for(let i=stops.length-2;i>0;i--)stops[i].scroll=Math.min(stops[i].scroll,stops[i+1].scroll-Math.min(stage*.085,55));
   line.style.strokeDasharray=total+' '+total;
   paint();
 }
 function paint(){
   pending=false;
-  const h=innerHeight, y=Math.max(0,scrollY);
-  document.getElementById("track").setAttribute("transform","translate(0 "+(-y)+")");const i=stops.findIndex(s=>s.scroll>y);
+  const h=layout.edits.stage, y=Math.max(0,scrollY);
+  const offset=Math.min(Math.max(0,Math.floor(y/bandHeight)-1)*bandHeight,
+    Math.max(0,layout.contactme.top+layout.contactme.height-3*bandHeight));
+  if(offset!==band){
+    band=offset;
+    thread.style.top=band+'px';
+    track.setAttribute('transform','translate(0 '+(-band)+')');
+  }
+  const i=stops.findIndex(s=>s.scroll>y);
   let length=total;
   if(i>0&&!reduced){
     const prev=stops[i-1],next=stops[i];
@@ -146,9 +183,19 @@ function paint(){
   tip.setAttribute('cy',point.y);
   tip.style.opacity=length>8?1:0;
   const {growth,edits,contactme}=layout;
-  const progress=reduced?1:clamp((y+h-growth.top)/Math.min(h,growth.height));
-  $('#growth strong').textContent=String(Math.round(progress*projects.length)).padStart(2,'0');
+  const loop=clamp((length-loopStart)/(loopEnd-loopStart));
+  instagram.style.transform='translate(-50%,-50%) scale('+(reduced?1:.65+.35*loop)+')';
+  instagram.style.opacity=reduced?1:.4+.6*loop;
+  const progress=clamp((length-chartStart)/(chartEnd-chartStart));
+  const number=String(Math.round(progress*projects.length)).padStart(2,'0');
+  if($('#growth strong').textContent!==number)$('#growth strong').textContent=number;
+  const reveal=clamp((progress-.24)*3);
+  $('.chart-preview').style.transform='translateY('+(1-reveal)*45+'%) rotate('+((1-reveal)*-9)+'deg)';
+  $('.chart-preview').style.opacity=reveal;
   const edge=y+h*.05;
+  const label=sections.findLast(el=>layout[el.id].top<=edge)?.id;
+  const heading={home:'Rayyanuddin A',journey:'Journey',growth:'My work',results:'Experience',projects:'Projects',reels:'Reels',edits:'Gallery',skills:'Tools',contactme:'Contact'}[label];
+  if(heading&&$('header>a').textContent!==heading)$('header>a').textContent=heading;
   $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
   if(!reduced){
     const heroProgress=clamp(y/layout.home.height);
@@ -168,6 +215,13 @@ function paint(){
   }
   const t=clamp((y-edits.top)/Math.max(1,edits.height-edits.stage));
   if(!reduced)$('#edits h2').style.translate=(.5-t)*12+'vw 0';
+  if(!reduced){
+    galleryCards.forEach((card,index)=>{
+      const phase=clamp((t*edits.distance-edits.cardTops[index]+edits.stage*.75)/edits.stage);
+      const swing=Math.sin(phase*Math.PI);
+      card.style.transform='translateY('+((index%2?1:-1)*swing*edits.stage*.055)+'px) rotate('+((index%2?-1:1)*swing*4)+'deg)';
+    });
+  }else galleryCards.forEach(card=>card.style.removeProperty('transform'));
   gallery.style.translate='0 '+(edits.stage*.13-t*edits.distance)+'px';
 }
 addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(paint)}},{passive:true});
