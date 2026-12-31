@@ -1,6 +1,16 @@
 const $ = selector => document.querySelector(selector);
-const motion = matchMedia('(prefers-reduced-motion: reduce)');
-let reduced = motion.matches;
+// The same motion mode is available on touch and desktop, with a per-site opt-out.
+const motionButton=$('#motion');
+let reduced=false;
+try { reduced=localStorage.getItem('portfolio-motion')==='paused'; } catch {}
+function updateMotionButton(){
+  document.documentElement.classList.toggle('paused',reduced);
+  const label=reduced?'Play animations':'Pause animations';
+  motionButton.title=label;
+  motionButton.setAttribute('aria-label',label);
+  motionButton.textContent=reduced?'▶':'Ⅱ';
+}
+updateMotionButton();
 const badges=[...document.querySelectorAll('.icons i')];
 const drift=[[-.05,.09],[.04,.14],[.045,.08],[-.02,.13],[-.04,.16],[.03,.06]];
 
@@ -45,6 +55,7 @@ categories.forEach((name,i)=>{
   tab.onclick=()=>{
     for(const t of $('.filters').children)t.setAttribute('aria-pressed',t===tab);
     [...$('.grid').children].forEach((card,j)=>card.hidden=!!i&&projects[j][1]!==i);
+    requestMeasure();
   };
   $('.filters').append(tab);
   const count=projects.filter(project=>!i||project[1]===i).length;
@@ -61,7 +72,7 @@ const instagram=document.createElement('a');
 instagram.className='journey-social';
 instagram.href='https://www.instagram.com/blumedia.in/reels/';
 instagram.setAttribute('aria-label','Blu Media Instagram reels');
-instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replaceAll('insta','journeyGradient');
+instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replace(/insta/g,'journeyGradient');
 $('#journey').append(instagram);
 const galleryCards=[...gallery.children];
 let loopStart,loopEnd,chartStart,chartEnd;
@@ -111,7 +122,7 @@ function measure(){
     d+=' C '+numbers.join(' ');
     line.setAttribute('d',d);
     total=line.getTotalLength();
-    stops.push({scroll:Math.min(maxScroll,Math.max(stops.at(-1).scroll+1,top+height*at-anchor)),length:total});
+    stops.push({scroll:Math.min(maxScroll,Math.max(stops[stops.length-1].scroll+1,top+height*at-anchor)),length:total});
   }
   const cx=mobile ? .092 : .11, cy=.35;
   const rx=mobile ? .058 : .062, ry=w*rx/layout.journey.height;
@@ -153,7 +164,7 @@ function measure(){
   curve('contactme',[.69,.45,.96,.25,.96,.64],1);
   curve('contactme',[.96,.84,.79,.84,.76,.84],2);
   // Reserve scroll distance for each bend, including the return across Experience.
-  stops.at(-1).scroll=maxScroll;
+  stops[stops.length-1].scroll=maxScroll;
   const minSpan=Math.min(80,stage*.11,maxScroll/(stops.length*2));
   for(let i=stops.length-2;i>0;i--){
     const next=stops[i+1];
@@ -164,14 +175,14 @@ function measure(){
   // It depends only on position, so reversing a swipe retraces the exact curve.
   const slopes=stops.slice(1).map((p,i)=>(p.length-stops[i].length)/(p.scroll-stops[i].scroll));
   stops.forEach((p,i)=>{
-    const left=slopes[i-1]??slopes[0], right=slopes[i]??slopes.at(-1);
+    const left=slopes[i-1]||slopes[0], right=slopes[i]||slopes[slopes.length-1];
     p.speed=2*left*right/(left+right);
   });
   line.style.strokeDasharray=total+' '+total;
   paint();
 }
 function distanceAt(y){
-  if(reduced||y>=stops.at(-1).scroll)return total;
+  if(reduced||y>=stops[stops.length-1].scroll)return total;
   if(y<=0)return 0;
   const i=stops.findIndex(p=>p.scroll>y);
   const a=stops[i-1],b=stops[i],span=b.scroll-a.scroll;
@@ -197,14 +208,15 @@ function paint(){
   $('.chart-preview').style.transform='translateY('+(1-reveal)*45+'%) rotate('+((1-reveal)*-9)+'deg)';
   $('.chart-preview').style.opacity=reveal;
   const edge=y+h*.05;
-  const label=sections.findLast(el=>layout[el.id].top<=edge)?.id;
+  let label='home';
+  for(const section of sections){if(layout[section.id].top>edge)break;label=section.id;}
   const heading={home:'Rayyanuddin A',journey:'Journey',growth:'My work',results:'Experience',projects:'Projects',reels:'Reels',edits:'Gallery',skills:'Tools',contactme:'Contact'}[label];
   if(heading&&$('header>a').textContent!==heading)$('header>a').textContent=heading;
   $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
   if(!reduced){
     const heroProgress=clamp(y/layout.home.height);
-    $('h1').style.translate=-heroProgress*innerWidth*.53+'px 0';
-    $('.portrait').style.translate='0 '+heroProgress*layout.home.height*.025+'px';
+    $('h1').style.transform='translate3d('+(-heroProgress*innerWidth*.53)+'px,0,0) rotate(-1deg)';
+    $('.portrait').style.transform='translate3d(0,'+heroProgress*layout.home.height*.025+'px,0)';
     badges.forEach((badge,index)=>{
       const [dx,dy]=drift[index];
       badge.style.transform='translate3d('+heroProgress*innerWidth*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
@@ -212,13 +224,13 @@ function paint(){
   }
   if(!reduced){
     const entry=clamp((y+h-layout.journey.top)/(h*.7));
-    $('#journey>div').style.translate='0 '+(1-entry)*90+'px';
-    $('#journey aside').style.translate='0 '+(1-entry)*160+'px';
+    $('#journey>div').style.transform='translateY('+(1-entry)*90+'px)';
+    $('#journey aside').style.transform='translateY('+(1-entry)*160+'px)';
     const cards=clamp((y+h-layout.projects.top)/(h*.65));
-    $('.grid').style.translate='0 '+(1-cards)*90+'px';
+    $('.grid').style.transform='translateY('+(1-cards)*90+'px)';
   }
   const t=clamp((y-edits.top)/Math.max(1,edits.height-edits.stage));
-  if(!reduced)$('#edits h2').style.translate=(.5-t)*12+'vw 0';
+  if(!reduced)$('#edits h2').style.transform='translateX('+(.5-t)*12+'vw)';
   if(!reduced){
     galleryCards.forEach((card,index)=>{
       const phase=clamp((t*edits.distance-edits.cardTops[index]+edits.stage*.75)/edits.stage);
@@ -226,7 +238,7 @@ function paint(){
       card.style.transform='translateY('+((index%2?1:-1)*swing*edits.stage*.055)+'px) rotate('+((index%2?-1:1)*swing*4)+'deg)';
     });
   }else galleryCards.forEach(card=>card.style.removeProperty('transform'));
-  gallery.style.translate='0 '+(edits.stage*.13-t*edits.distance)+'px';
+  gallery.style.transform='translate3d(0,'+(edits.stage*.13-t*edits.distance)+'px,0)';
 }
 // Scroll events are already delivered before paint. Avoid queuing a second frame.
 addEventListener('scroll',paint,{passive:true});
@@ -235,15 +247,17 @@ function requestMeasure(){
   if(measureFrame)return;
   measureFrame=requestAnimationFrame(()=>{measureFrame=0;measure()});
 }
-const observer=new ResizeObserver(requestMeasure);
-observer.observe(gallery);
-observer.observe($('#edits>div'));
-for(const el of sections)observer.observe(el);
-observer.observe(thread);
+if(window.ResizeObserver){
+  const observer=new ResizeObserver(requestMeasure);
+  for(const el of [gallery,$('#edits>div'),thread,...sections])observer.observe(el);
+}
+addEventListener('resize',requestMeasure);
 addEventListener('pageshow',requestMeasure);
-document.fonts.ready.then(measure);
+addEventListener('load',requestMeasure);
+if(document.fonts)document.fonts.ready.then(requestMeasure);
 measure();
-const {Engine,Bodies,Composite,Constraint} = Matter;
+function initTools(){
+const {Engine,Bodies,Composite,Constraint} = window.Matter;
 const engine = Engine.create();
 const field = $('#field');
 const labels = 'Video editing|Instagram|React.js|TypeScript|JavaScript|HTML5|CSS3|Node.js|Express.js|MySQL|GitHub|Socket.io|JWT|Git|REST APIs|MongoDB|Postman|Figma|VS Code|React Router|Next.js|Tailwind CSS|Framer Motion|Vite'.split('|').map(name=>{
@@ -276,7 +290,7 @@ function reset(){
       Composite.add(engine.world,drag);
     };
     el.onpointermove=e=>{
-      if(drag?.bodyB!==body)return;
+      if(!drag||drag.bodyB!==body)return;
       const r=field.getBoundingClientRect();
       drag.pointA={x:Math.max(0,Math.min(w,e.clientX-r.left)),y:Math.max(0,Math.min(h,e.clientY-r.top))};
     };
@@ -316,17 +330,24 @@ new IntersectionObserver(([entry])=>{
   previousTime=accumulator=0;
   if(active)physicsFrame=requestAnimationFrame(tick);
 }).observe(field);
-document.fonts.ready.then(()=>new ResizeObserver(reset).observe(field));
+if(window.ResizeObserver)new ResizeObserver(reset).observe(field);
+else addEventListener('resize',reset);
+if(document.fonts)document.fonts.ready.then(reset);else reset();
 $('#drop').onclick=reset;
-motion.addEventListener('change',()=>{
-  reduced=motion.matches;
+return reset;
+}
+const resetTools=window.Matter?initTools():()=>{};
+motionButton.onclick=()=>{
+  reduced=!reduced;
+  updateMotionButton();
+  try { localStorage.setItem('portfolio-motion',reduced?'paused':'playing'); } catch {}
   for(const selector of ['h1','.portrait','#journey>div','#journey aside','.grid','#edits h2']){
-    $(selector).style.removeProperty('translate');
+    $(selector).style.removeProperty('transform');
   }
   badges.forEach(badge=>badge.style.removeProperty('transform'));
-  reset();
+  resetTools();
   requestMeasure();
-});
+};
 
 const films=[
   ['coach','So You Just Coach?','Character transitions','0:22'],
@@ -345,7 +366,8 @@ const player=$('#player');
 const video=$('#player video');
 
 function clearEmbed(){
-  player.querySelector('.instagram-post')?.remove();
+  const embed=player.querySelector('.instagram-post');
+  if(embed)embed.remove();
   video.hidden=false;
 }
 let filmIndex=0;
