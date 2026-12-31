@@ -354,12 +354,13 @@ dialog>button{min-height:36px}
   .grid button:hover,.filmstrip button:hover,.button:hover,#drop:hover{transform:none}
 }
 
-#thread{position:fixed;height:100%;width:100%;top:0;left:0} @media(min-width:551px) and (orientation:landscape){.portrait{clip-path:polygon(0 0,100% 0,100% 87%,0 85%)}#home{height:max(100svh,46vw,360px)}}
+@media(min-width:551px) and (orientation:landscape){.portrait{clip-path:polygon(0 0,100% 0,100% 87%,0 85%)}#home{height:max(100svh,46vw,360px)}}
 .icons i:nth-child(6):before{mask-image:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA3LjMuMSBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyNiBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZmlsbD0iY3VycmVudENvbG9yIiBkPSJNMjE2LjUgMzYyLjVjLTY2LTgtMTEyLjUtNTUuNS0xMTIuNS0xMTcgMC0yNSA5LTUyIDI0LTcwLTYuNS0xNi41LTUuNS01MS41IDItNjYgMjAtMi41IDQ3IDggNjMgMjIuNSAxOS02IDM5LTkgNjMuNS05czQ0LjUgMyA2Mi41IDguNWMxNS41LTE0IDQzLTI0LjUgNjMtMjIgNyAxMy41IDggNDguNSAxLjUgNjUuNSAxNiAxOSAyNC41IDQ0LjUgMjQuNSA3MC41IDAgNjEuNS00Ni41IDEwOC0xMTMuNSAxMTYuNSAxNyAxMSAyOC41IDM1IDI4LjUgNjIuNWwwIDUyQzMyMyA0OTEuNSAzMzUuNSA1MDAgMzUwLjUgNDk0IDQ0MSA0NTkuNSA1MTIgMzY5IDUxMiAyNTcgNTEyIDExNS41IDM5NyAwIDI1NS41IDBTMCAxMTUuNSAwIDI1N2MwIDExMSA3MC41IDIwMyAxNjUuNSAyMzcuNSAxMy41IDUgMjYuNS00IDI2LjUtMTcuNWwwLTQwYy03IDMtMTYgNS0yNCA1LTMzIDAtNTIuNS0xOC02Ni41LTUxLjUtNS41LTEzLjUtMTEuNS0yMS41LTIzLTIzLTYtLjUtOC0zLTgtNiAwLTYgMTAtMTAuNSAyMC0xMC41IDE0LjUgMCAyNyA5IDQwIDI3LjUgMTAgMTQuNSAyMC41IDIxIDMzIDIxczIwLjUtNC41IDMyLTE2YzguNS04LjUgMTUtMTYgMjEtMjF6Ii8+PC9zdmc+)}
 
 /* Keep the scroll path in the document's coordinate system on touch devices. */
 main{overflow:clip}
-#thread{position:absolute;bottom:auto;left:0;right:auto}
+/* The viewport stays small while the SVG paths scroll with the document. */
+#thread{position:absolute;inset:0 auto auto 0;width:100%;height:100vh;height:100lvh;overflow:visible}
 #tip{stroke:var(--violet);stroke-width:1.5px}
 #journey .journey-social{position:absolute;display:block;width:6.8vw;transform:translate(-50%,-50%)}
 .journey-social svg{display:block;width:100%;height:auto}

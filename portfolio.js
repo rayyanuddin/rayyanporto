@@ -55,8 +55,8 @@ categories.forEach((name,i)=>{
 const line=$('#line'), tip=$('#tip'), gallery=$('.gallery');
 const clamp=x=>Math.min(1,Math.max(0,x));
 const sections=[...document.querySelectorAll('main>section')];
-let stops=[],total=0,layout={},pending=false;
-const thread=$('#thread'), track=$('#track');
+let stops=[],total=0,layout={};
+const thread=$('#thread');
 const instagram=document.createElement('a');
 instagram.className='journey-social';
 instagram.href='https://www.instagram.com/blumedia.in/reels/';
@@ -64,7 +64,7 @@ instagram.setAttribute('aria-label','Blu Media Instagram reels');
 instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replaceAll('insta','journeyGradient');
 $('#journey').append(instagram);
 const galleryCards=[...gallery.children];
-let band=-1,bandHeight,loopStart,loopEnd,chartStart,chartEnd;
+let loopStart,loopEnd,chartStart,chartEnd;
 function measure(){
   const w=$('main').clientWidth, h=$('#home').offsetHeight;
   const mobile=getComputedStyle($('#home')).getPropertyValue('--stacked').trim()==='1';
@@ -102,12 +102,9 @@ function measure(){
   layout.edits.stage=stage;
   layout.edits.cardTops=galleryCards.map(card=>card.offsetTop);
   layout.edits.distance=Math.max(0,gallery.offsetHeight-stage*.551);
-  // The ribbon scrolls natively with the content. Keep only a few screens of SVG painted.
-  band=-1;
-  bandHeight=Math.max(stage,innerHeight);
-  thread.style.height=Math.min(bandHeight*3,$('main').offsetHeight)+'px';
-  const maxScroll=Math.max(1,$('main').offsetHeight-innerHeight);
-  const anchor=stage*.7;
+  // A fixed layout viewport keeps browser toolbar movement out of the scroll mapping.
+  const maxScroll=Math.max(1,$('main').offsetHeight-thread.clientHeight);
+  const anchor=stage*.69;
   function curve(id,points,at){
     const {top,height}=layout[id];
     const numbers=points.map((v,i)=>i%2?top+height*v:w*v);
@@ -155,28 +152,35 @@ function measure(){
   curve('skills',[.69,.78,.69,.94,.69,1],1);
   curve('contactme',[.69,.45,.96,.25,.96,.64],1);
   curve('contactme',[.96,.84,.79,.84,.76,.84],2);
-  // Spread the last bends over the available scroll range even on short viewports.
+  // Reserve scroll distance for each bend, including the return across Experience.
   stops.at(-1).scroll=maxScroll;
-  for(let i=stops.length-2;i>0;i--)stops[i].scroll=Math.min(stops[i].scroll,stops[i+1].scroll-Math.min(stage*.085,55));
+  const minSpan=Math.min(80,stage*.11,maxScroll/(stops.length*2));
+  for(let i=stops.length-2;i>0;i--){
+    const next=stops[i+1];
+    const span=Math.max(minSpan,Math.min(stage*.36,(next.length-stops[i].length)/2.6));
+    stops[i].scroll=Math.max(i*minSpan,Math.min(stops[i].scroll,next.scroll-span));
+  }
+  // Monotone cubic interpolation gives both sides of a join the same velocity.
+  // It depends only on position, so reversing a swipe retraces the exact curve.
+  const slopes=stops.slice(1).map((p,i)=>(p.length-stops[i].length)/(p.scroll-stops[i].scroll));
+  stops.forEach((p,i)=>{
+    const left=slopes[i-1]??slopes[0], right=slopes[i]??slopes.at(-1);
+    p.speed=2*left*right/(left+right);
+  });
   line.style.strokeDasharray=total+' '+total;
   paint();
 }
+function distanceAt(y){
+  if(reduced||y>=stops.at(-1).scroll)return total;
+  if(y<=0)return 0;
+  const i=stops.findIndex(p=>p.scroll>y);
+  const a=stops[i-1],b=stops[i],span=b.scroll-a.scroll;
+  const t=(y-a.scroll)/span, u=1-t;
+  return a.length+(b.length-a.length)*t*t*(3-2*t)+span*t*u*(u*a.speed-t*b.speed);
+}
 function paint(){
-  pending=false;
   const h=layout.edits.stage, y=Math.max(0,scrollY);
-  const offset=Math.min(Math.max(0,Math.floor(y/bandHeight)-1)*bandHeight,
-    Math.max(0,layout.contactme.top+layout.contactme.height-3*bandHeight));
-  if(offset!==band){
-    band=offset;
-    thread.style.top=band+'px';
-    track.setAttribute('transform','translate(0 '+(-band)+')');
-  }
-  const i=stops.findIndex(s=>s.scroll>y);
-  let length=total;
-  if(i>0&&!reduced){
-    const prev=stops[i-1],next=stops[i];
-    length=prev.length+(next.length-prev.length)*clamp((y-prev.scroll)/(next.scroll-prev.scroll));
-  }
+  const length=distanceAt(y);
   line.style.strokeDashoffset=total-length;
   const point=line.getPointAtLength(length);
   tip.setAttribute('cx',point.x);
@@ -224,7 +228,8 @@ function paint(){
   }else galleryCards.forEach(card=>card.style.removeProperty('transform'));
   gallery.style.translate='0 '+(edits.stage*.13-t*edits.distance)+'px';
 }
-addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(paint)}},{passive:true});
+// Scroll events are already delivered before paint. Avoid queuing a second frame.
+addEventListener('scroll',paint,{passive:true});
 let measureFrame;
 function requestMeasure(){
   if(measureFrame)return;
@@ -234,7 +239,7 @@ const observer=new ResizeObserver(requestMeasure);
 observer.observe(gallery);
 observer.observe($('#edits>div'));
 for(const el of sections)observer.observe(el);
-addEventListener('resize',measure);
+observer.observe(thread);
 addEventListener('pageshow',requestMeasure);
 document.fonts.ready.then(measure);
 measure();
