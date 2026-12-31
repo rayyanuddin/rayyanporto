@@ -1,5 +1,5 @@
 {
-  "routes": [
-    { "src": "/", "dest": "/portfolio.html" }
+  "rewrites": [
+    { "source": "/", "destination": "/portfolio.html" }
   ]
 }

@@ -1,1 +1,334 @@
+const $ = selector => document.querySelector(selector);
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = motion.matches;
+['react','js','node-js','html5','css3-alt','github'].forEach((icon,i)=>{
+  const badge=document.createElement('i');
+  badge.style.setProperty('--icon','url(assets/'+icon+'.svg)');
+  badge.style.setProperty('--color',['#62daff','#ffd633','#83d561','#ff623a','#45abff','white'][i]);
+  $('.icons').append(badge);
+});
+
+const categories=['All','Web apps','Websites','Portfolio','Social media'];
+const projects=[
+  ['Blu Media',4,'blu-reels','Video editing & Instagram','I edit short-form videos and manage Instagram accounts for Blu Media and Production.','Video editing · Instagram management','https://www.instagram.com/blumedia.in/reels/'],
+  ['Kaumaram Prashanthi Academy',2,'academy','Education · Sole developer','I built the entire website for Kaumaram Prashanthi Academy. Families can explore programs for neurodiverse learners, find admissions information and read student success stories. Supporters can donate through the site.','React · Vite · Node.js · Express','https://kaumaramprashanthiacademy.com/'],
+  ['ShopCart',1,'shopcart','Online shopping','Browse products, narrow down the catalog with search and filters, then add items to a shopping cart.','React · JavaScript · CSS','https://shopcart-steel.vercel.app/'],
+  ['Blu Wellness',2,'blu','Fitness & nutrition','A responsive wellness website with service details and booking links. I used motion to guide visitors between the sections.','Next.js · Tailwind CSS · Framer Motion','https://bluwellness.in/'],
+  ['Real Chat',1,'chat','Live messaging','An authenticated messaging app with instant delivery, emoji support and message management. The preview uses a sample conversation.','React · Node.js · Express · Socket.io · MySQL · JWT'],
+  ['ExpertOnc',2,'expertonc','Healthcare website','A product website introducing ExpertOnc, its consultation recording tools and the early access flow. The preview features the app’s home screen.','Next.js · React · TypeScript','https://expertonc.com/'],
+  ['La Bonne Vie',2,'Restaurant-','Dining & reservations','A restaurant website with menus, private dining, upcoming events and table reservations.','React · Vite · Tailwind CSS'],
+  ['24K Barber',2,'24k-barber','Studio & booking','A grooming studio website with services, a gallery, customer reviews and a booking flow.','React · Vite · Tailwind CSS'],
+  ['Town Barber',2,'town-barber','Local business','A responsive barbershop website with service listings, opening hours and quick access to directions and contact information.','React · React Router · Framer Motion'],
+  ['My Portfolio',3,'portfolio','Interactive portfolio','A scroll-driven portfolio with a continuous SVG ribbon, filterable project gallery and interactive physics.','HTML · CSS · JavaScript · Matter.js','https://rayyanporto.vercel.app/']
+];
+const modal=$('dialog');
+function openProject([title,,image,,description,stack,url]){
+  const demo=url?'<a class="button" href="'+url+'" target="_blank" rel="noopener">'+(image==='blu-reels'?'Watch Reels':'Visit website')+' ↗</a>':'';
+  $('dialog>div').innerHTML='<img src="assets/'+image+'.jpg" alt="'+title+' preview"><div><h3 id="projectTitle">'+title+'</h3><p>'+description+'</p><small>'+stack+'</small>'+demo+'</div>';
+  modal.classList.toggle('reel',image==='blu-reels');
+  modal.showModal();
+}
+$('dialog button').onclick=()=>modal.close();
+modal.onclick=e=>{if(e.target===modal)modal.close()};
+projects.forEach(project=>{
+  const [title,,image,subtitle]=project;
+  for(const target of ['.grid','.gallery']){
+    const card=document.createElement('button');
+    const preview='<img width="1100" height="660" src="assets/'+image+'.jpg" alt="">';
+    if(image==='blu-reels')card.classList.add('reel');
+    if(image==='academy')card.classList.add('academy');
+    card.innerHTML=preview+(target==='.grid'?'<b>'+title+'</b><small>'+subtitle+'</small>':'<small>'+title+' ↗</small>');
+    card.onclick=()=>openProject(project);
+    $(target).append(card);
+  }
+});
+categories.forEach((name,i)=>{
+  const tab=document.createElement('button');
+  tab.textContent=name;
+  tab.setAttribute('aria-pressed',i===0);
+  tab.onclick=()=>{
+    for(const t of $('.filters').children)t.setAttribute('aria-pressed',t===tab);
+    [...$('.grid').children].forEach((card,j)=>card.hidden=!!i&&projects[j][1]!==i);
+  };
+  $('.filters').append(tab);
+  const count=projects.filter(project=>!i||project[1]===i).length;
+  $('.stats').insertAdjacentHTML('beforeend','<b>'+String(count).padStart(2,'0')+'<small>'+(i?name:'Total projects')+'</small></b>');
+});
+
+// Each curve uses local section coordinates. Cache the measured lengths on layout changes.
+const line=$('#line'), tip=$('#tip'), gallery=$('.gallery');
+const clamp=x=>Math.min(1,Math.max(0,x));
+const sections=[...document.querySelectorAll('main>section')];
+let stops=[],total=0,layout={},pending=false;
+function measure(){
+  const w=$('main').clientWidth, h=$('#home').offsetHeight;
+  const mobile=getComputedStyle($('#home')).getPropertyValue('--stacked').trim()==='1';
+  const stage=$('#edits>div').clientHeight;
+  const travel=Math.max(stage*1.3,gallery.offsetHeight-stage*.55);
+  $('#edits').style.height=Math.round(stage+travel)+'px';
+  const scale=mobile ? .68 : 1;
+  const x=mobile ? .11 : .478;
+  const begin=h*scale*397/620;
+  const width=w*(mobile ? .038 : .02);
+  const thick=w*(mobile ? .094 : .076);
+  $('.back path').setAttribute('d',mobile?'M772 -60V210 Q772 295 637 295H300 Q110 295 110 400':'M772 -60V212 Q772 294 683 294H606 Q478 294 478 400');
+  // A wide fold in front of the portrait tapers into the page-long stroke.
+  const startX=w*x, endX=w*.95, endY=h*1.01;
+  const fold=$('#fold');
+  const y=h*scale;
+  fold.setAttribute('d',mobile ? [
+    'M',startX-thick/2,begin,
+    'C',startX-thick/2,h*.64,w*.91,h*.46,w*.92,h*.62,
+    'C',w*.94,h*.73,endX-width/2,h*.83,endX-width/2,endY,
+    'L',endX+width/2,endY,
+    'C',w*.97,h*.82,w*.97,h*.71,w*.97,h*.60,
+    'C',w*.97,h*.41,startX+thick/2,h*.57,startX+thick/2,begin,'Z'
+  ].join(' ') : [
+    'M',startX-thick/2,begin,
+    'C',startX-thick/2,y*1.01,w*.95,y*.65,endX-width/2,endY,
+    'L',endX+width/2,endY,
+    'C',w*.98,y*.53,startX+thick/2,y*.9,startX+thick/2,begin,'Z'
+  ].join(' '));
+  line.style.strokeWidth=width;
+  let d='M '+endX+' '+(endY-1);
+  stops=[{scroll:0,length:0}];
+  layout={};
+  for(const el of sections)layout[el.id]={top:el.offsetTop,height:el.offsetHeight};
+  layout.edits.stage=stage;
+  layout.edits.distance=Math.max(0,gallery.offsetHeight-stage*.551);
+  const maxScroll=Math.max(1,$('main').offsetHeight-innerHeight);
+  function curve(id,points,at){
+    const {top,height}=layout[id];
+    const numbers=points.map((v,i)=>i%2?top+height*v:w*v);
+    d+=' C '+numbers.join(' ');
+    line.setAttribute('d',d);
+    total=line.getTotalLength();
+    stops.push({scroll:Math.min(maxScroll,Math.max(stops.at(-1).scroll+1,top+height*at-innerHeight*.7)),length:total});
+  }
+  curve('journey',[.95,.31,.11,-.12,.11,.29],.3);
+  curve('journey',[.11,.49,.02,.47,.06,.65],.65);
+  curve('growth',[.07,-.1,.05,.58,.06,.83],.54);
+  curve('growth',[.07,1.01,.46,.66,.55,.65],.81);
+  curve('growth',[.78,.62,.94,.25,.95,.53],1);
+  
+  const base=layout.growth;
+  $('#slope path').setAttribute('d','M 0 '+(base.top+base.height*.83)+' L '+(w*.06)+' '+(base.top+base.height*.83)+d.split(' C ').slice(-2).map(c=>' C '+c).join(' ')+' H '+w+' V '+(base.top+base.height)+' H 0 Z');
+  $('#slope path').setAttribute('transform','translate(0 '+(-base.top)+')');
+  curve('results',[.97,-.2,.95,.22,.95,.39],.4);
+  const gap=($('#results>h3').offsetTop - w*.055)/layout.results.height;
+  curve('results',[.96,gap,.97,gap,.72,gap],gap);
+  curve('results',[.28,gap,.04,gap-.02,.04,gap+.055],gap+.09);
+  curve('projects',[.04,-.01,.018,.01,.022,.34],.35);
+  curve('projects',[.024,.91,.01,.93,.35,.92],.92);
+  curve('reels',[.77,-.12,.97,-.09,.97,.22],.22);
+  curve('reels',[.97,.55,.98,.83,.84,.93],.93);
+  curve('edits',[.65,-.03,.64,.07,.64,.24],.24);
+  curve('edits',[.64,.39,.22,.31,.22,.5],.5);
+  curve('edits',[.22,.72,.69,.58,.69,.8],.8);
+  curve('skills',[.69,-.07,.69,.19,.69,.52],.52);
+  curve('skills',[.69,.78,.69,.94,.69,1],1);
+  curve('contactme',[.69,.45,.96,.25,.96,.64],1);
+  curve('contactme',[.96,.84,.79,.84,.76,.84],2);
+  // Spread the last bends over the available scroll range even on short viewports.
+  stops.at(-1).scroll=maxScroll;
+  for(let i=stops.length-2;i>0;i--)stops[i].scroll=Math.min(stops[i].scroll,stops[i+1].scroll-innerHeight*.14);
+  line.style.strokeDasharray=total+' '+total;
+  paint();
+}
+function paint(){
+  pending=false;
+  const h=innerHeight, y=Math.max(0,scrollY);
+  document.getElementById("track").setAttribute("transform","translate(0 "+(-y)+")");const i=stops.findIndex(s=>s.scroll>y);
+  let length=total;
+  if(i>0&&!reduced){
+    const prev=stops[i-1],next=stops[i];
+    length=prev.length+(next.length-prev.length)*clamp((y-prev.scroll)/(next.scroll-prev.scroll));
+  }
+  line.style.strokeDashoffset=total-length;
+  const point=line.getPointAtLength(length);
+  tip.setAttribute('cx',point.x);
+  tip.setAttribute('cy',point.y);
+  tip.style.opacity=length>8?1:0;
+  const {growth,edits,contactme}=layout;
+  const progress=reduced?1:clamp((y+h-growth.top)/Math.min(h,growth.height));
+  $('#growth strong').textContent=String(Math.round(progress*projects.length)).padStart(2,'0');
+  const edge=y+h*.05;
+  $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
+  if(!reduced){
+    const heroProgress=clamp(y/layout.home.height);
+    $('h1').style.translate=-heroProgress*innerWidth*.53+'px 0';
+    $('.portrait').style.translate='0 '+heroProgress*layout.home.height*.025+'px';
+    $('.icons').style.setProperty('--shift',-heroProgress*layout.home.height*.09+'px');
+  }
+  if(!reduced){
+    const entry=clamp((y+h-layout.journey.top)/(h*.7));
+    $('#journey>div').style.translate='0 '+(1-entry)*90+'px';
+    $('#journey aside').style.translate='0 '+(1-entry)*160+'px';
+    const cards=clamp((y+h-layout.projects.top)/(h*.65));
+    $('.grid').style.translate='0 '+(1-cards)*90+'px';
+  }
+  const t=clamp((y-edits.top)/Math.max(1,edits.height-edits.stage));
+  if(!reduced)$('#edits h2').style.translate=(.5-t)*12+'vw 0';
+  gallery.style.translate='0 '+(edits.stage*.13-t*edits.distance)+'px';
+}
+addEventListener('scroll',()=>{if(!pending){pending=true;requestAnimationFrame(paint)}},{passive:true});
+let measureFrame;
+function requestMeasure(){
+  if(measureFrame)return;
+  measureFrame=requestAnimationFrame(()=>{measureFrame=0;measure()});
+}
+const observer=new ResizeObserver(requestMeasure);
+observer.observe(gallery);
+observer.observe($('#edits>div'));
+for(const el of sections)observer.observe(el);
+addEventListener('resize',measure);
+addEventListener('pageshow',requestMeasure);
+document.fonts.ready.then(measure);
+measure();
+const {Engine,Bodies,Composite,Constraint} = Matter;
+const engine = Engine.create();
+const field = $('#field');
+const labels = 'Video editing|Instagram|React.js|TypeScript|JavaScript|HTML5|CSS3|Node.js|Express.js|MySQL|GitHub|Socket.io|JWT|Git|REST APIs|MongoDB|Postman|Figma|VS Code|React Router|Next.js|Tailwind CSS|Framer Motion|Vite'.split('|').map(name=>{
+  const el = document.createElement('span');
+  el.textContent = name;
+  field.append(el);
+  return el;
+});
+let bodies=[], active=false, drag;
+function reset(){
+  drag=null;
+  Composite.clear(engine.world,false);
+  Matter.Engine.clear(engine);
+  const w=field.clientWidth,h=field.clientHeight;
+  engine.gravity.scale=.001*h/600;
+  const box=Bodies.rectangle;
+  Composite.add(engine.world,[
+    box(w/2,h+50,w+200,100,{isStatic:true}),
+    box(-50,0,100,8*h,{isStatic:true}),
+    box(w+50,0,100,8*h,{isStatic:true})
+  ]);
+  const cols=Math.max(2,Math.floor(w/Math.max(...labels.map(el=>el.offsetWidth+8))));
+  bodies=labels.map((el,i)=>{
+    const body=box((i%cols+.5)*w/cols,-Math.floor(i/cols)*el.offsetHeight*1.6,el.offsetWidth,el.offsetHeight,
+      {angle:Math.random()*.6-.3,restitution:.32,chamfer:{radius:6}});
+    el.onpointerdown=e=>{
+      if(drag)return;
+      el.setPointerCapture(e.pointerId);
+      drag=Constraint.create({bodyB:body,pointA:{...body.position},length:0,stiffness:.15});
+      Composite.add(engine.world,drag);
+    };
+    el.onpointermove=e=>{
+      if(drag?.bodyB!==body)return;
+      const r=field.getBoundingClientRect();
+      drag.pointA={x:Math.max(0,Math.min(w,e.clientX-r.left)),y:Math.max(0,Math.min(h,e.clientY-r.top))};
+    };
+    el.onlostpointercapture=()=>{
+      if(drag){Composite.remove(engine.world,drag);drag=null}
+    };
+    return body;
+  });
+  Composite.add(engine.world,bodies);
+  if(reduced)for(let i=0;i<240;i++)Engine.update(engine,step);
+  drawBodies();
+}
+function drawBodies(){
+  bodies.forEach((body,i)=>{
+    const {x,y}=body.position;
+    labels[i].style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+body.angle+'rad)';
+  });
+}
+const step=1000/60;
+let previousTime=0,accumulator=0,physicsFrame;
+function tick(now){
+  if(!active)return;
+  accumulator+=previousTime?Math.min(100,now-previousTime):step;
+  previousTime=now;
+  if(accumulator>=step){
+    while(accumulator>=step){
+      Engine.update(engine,step);
+      accumulator-=step;
+    }
+    drawBodies();
+  }
+  physicsFrame=requestAnimationFrame(tick);
+}
+new IntersectionObserver(([entry])=>{
+  active=entry.isIntersecting;
+  cancelAnimationFrame(physicsFrame);
+  previousTime=accumulator=0;
+  if(active)physicsFrame=requestAnimationFrame(tick);
+}).observe(field);
+document.fonts.ready.then(()=>new ResizeObserver(reset).observe(field));
+$('#drop').onclick=reset;
+motion.addEventListener('change',()=>{
+  reduced=motion.matches;
+  for(const selector of ['h1','.portrait','#journey>div','#journey aside','.grid','#edits h2']){
+    $(selector).style.removeProperty('translate');
+  }
+  $('.icons').style.removeProperty('--shift');
+  reset();
+  requestMeasure();
+});
+
+const films=[
+  ['coach','So You Just Coach?','Character transitions','0:22'],
+  ['departures','Departures','Motion graphics','0:07'],
+  ['vibe','The Vibe, the Place, the People','Split-screen montage','0:06'],
+  ['motivation','Too Much Motivation','Gym partner comedy','0:09'],
+  ['instagram','What We Do','Blu Media · Instagram','0:20','Dhc1AXGvLEB','What We Do.'],
+  ['lower','When Your Trainer Says “Lower”','Comedy edit','0:11'],
+  ['jump','Ready to Jump In?','Action edit','0:12','DhXBb11zKpn','Jump in?'],
+  ['speed','Hyperspeed Cameraman','Fast cuts','0:25','DhMuYxivP3W','Hyper<br>speed.'],
+  ['build','Let’s Build Together','Brand story','0:12','DhE9SaIPrNa','Let’s build.'],
+  ['agency','What Do We Actually Do?','Kinetic type','0:19','DhH5CvbuPE9','Creative agency.'],
+  ['brand','Is Your Brand Selling?','Motion graphics','0:16','DhevgHaPjD8','Is your brand selling?']
+];
+const player=$('#player');
+const video=$('#player video');
+
+function clearEmbed(){
+  player.querySelector('.instagram-post')?.remove();
+  video.hidden=false;
+}
+let filmIndex=0;
+function playFilm(index){
+  filmIndex=(index+films.length)%films.length;
+  const [file,title,,,postId]=films[filmIndex];
+  $('#filmTitle').textContent=title;
+  clearEmbed();
+  if(postId){
+    const post='https://www.instagram.com/reel/'+postId+'/';
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    video.hidden=true;
+    video.insertAdjacentHTML('afterend','<section class="instagram-post"><iframe title="'+title+' by Blu Media" src="'+post+'embed/" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe><a href="'+post+'" target="_blank" rel="noopener">Open on Instagram ↗</a></section>');
+    if(!player.open)player.showModal();
+    return;
+  }
+  video.setAttribute('aria-label',title);
+  video.poster='reels/'+file+'.jpg';
+  video.src='reels/'+file+'.mp4';
+  if(!player.open)player.showModal();
+  video.play().catch(()=>{ /* Native controls remain available if playback is blocked. */ });
+}
+films.forEach(([file,title,type,duration,postId,cover],index)=>{
+  const button=document.createElement('button');
+  button.setAttribute('aria-label','Play '+title+', '+duration);
+  const poster=postId?'<div class="ig-cover '+file+'" aria-hidden="true">'+cover+'</div>':'<img width="540" height="960" loading="lazy" alt="" src="reels/'+file+'.jpg">';
+  button.innerHTML=poster+'<span>'+duration+'</span><b>'+title+'</b><small>'+type+'</small>';
+  button.onclick=()=>playFilm(index);
+  $('.filmstrip').append(button);
+});
+$('#player>button').onclick=()=>player.close();
+player.onclick=e=>{if(e.target===player)player.close()};
+player.onclose=()=>{
+  clearEmbed();
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+};
+$('#player footer button:first-child').onclick=()=>playFilm(filmIndex-1);
+$('#player footer button:last-child').onclick=()=>playFilm(filmIndex+1);
+
 
