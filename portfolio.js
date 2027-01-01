@@ -88,24 +88,31 @@ instagram.setAttribute('aria-label','Blu Media Instagram reels');
 instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replace(/insta/g,'journeyGradient');
 $('#journey').append(instagram);
 // Only load silent previews when a card approaches the visible part of the gallery.
-const visibleClips=new Set();
+const visibleClips=new Map();
+let previewTimer;
 function syncPreviews(){
+  const limit=matchMedia('(pointer:coarse), (max-width:900px)').matches?2:4;
+  const selected=[...visibleClips].sort((a,b)=>b[1]-a[1]).slice(0,limit);
+  const playing=new Set(selected.map(entry=>entry[0]));
   document.querySelectorAll('.gallery video').forEach(clip=>{
-    if(!visibleClips.has(clip)||document.hidden||document.querySelector('dialog[open]')){
+    if(!playing.has(clip)||document.hidden||document.querySelector('dialog[open]')){
       clip.pause();
       return;
     }
     if(!clip.hasAttribute('src'))clip.src=clip.dataset.src;
-    clip.play().catch(()=>{});
+    if(clip.paused)clip.play().catch(()=>{});
   });
 }
 const previews=new IntersectionObserver(entries=>{
   for(const entry of entries){
-    if(entry.isIntersecting)visibleClips.add(entry.target);
+    if(entry.intersectionRatio>=.15)visibleClips.set(entry.target,entry.intersectionRatio);
     else visibleClips.delete(entry.target);
   }
-  syncPreviews();
-},{threshold:.1});
+  // Don't start decoders for cards passing through during a quick flick.
+  clearTimeout(previewTimer);
+  if(visibleClips.size)previewTimer=setTimeout(syncPreviews,100);
+  else syncPreviews();
+},{threshold:[0,.15,.5,.85]});
 document.addEventListener('visibilitychange',syncPreviews);
 for(const dialog of document.querySelectorAll('dialog')){
   new MutationObserver(syncPreviews).observe(dialog,{attributes:true,attributeFilter:['open']});
@@ -113,7 +120,7 @@ for(const dialog of document.querySelectorAll('dialog')){
 for(const index of [0,1,2,3,5]){
   const [file,title]=films[index];
   const card=document.createElement('button');
-  card.innerHTML='<video muted playsinline loop preload="none" poster="reels/'+file+'.jpg" data-src="reels/'+file+'.mp4"></video><small>'+title+'</small>';
+  card.innerHTML='<video muted playsinline loop preload="none" poster="reels/'+file+'.jpg" data-src="reels/'+file+'-preview.mp4"></video><small>'+title+'</small>';
   card.onclick=()=>playFilm(index);
   gallery.append(card);
   previews.observe(card.firstChild);
@@ -128,10 +135,17 @@ for(const [slot,image] of [[2,'blu'],[3,'Restaurant-'],[7,'academy']]){
 }
 const galleryCards=[...gallery.children];
 let loopStart,loopEnd,chartStart,chartEnd;
+let dimensions='',lastGallery=-1,lastHero=-1;
 function measure(){
   const w=$('main').clientWidth, h=$('#home').offsetHeight;
   const mobile=getComputedStyle($('#home')).getPropertyValue('--stacked').trim()==='1';
   const stage=$('#edits>div').clientHeight;
+  // Ignore visual viewport changes from browser bars unless the page layout changed.
+  const signature=[w,h,stage,mobile,thread.clientHeight,gallery.offsetHeight,
+    ...sections.map(el=>el.offsetHeight),...galleryCards.map(card=>card.offsetTop),$('.metric').offsetTop,$('#results>h3').offsetTop].join(',');
+  if(signature===dimensions){paint();return;}
+  dimensions=signature;
+  lastGallery=lastHero=-1;
   const travel=Math.max(stage*1.3,gallery.offsetHeight-stage*.45);
   $('#edits').style.height=Math.round(stage+travel)+'px';
   const scale=mobile ? .68 : 1;
@@ -158,10 +172,14 @@ function measure(){
     'C',w*.98,y*.53,startX+thick/2,y*.9,startX+thick/2,begin,'Z'
   ].join(' '));
   line.style.strokeWidth=width;
+  line.textContent='';
+  total=0;
+  let startPoint=[endX,endY-1];
   let d='M '+endX+' '+(endY-1);
   stops=[{scroll:0,length:0}];
   layout={};
   for(const el of sections)layout[el.id]={top:el.offsetTop,height:el.offsetHeight};
+  layout.width=w;
   layout.metricTop=layout.results.top+$('.metric').offsetTop;
   layout.edits.stage=stage;
   layout.edits.cardTops=galleryCards.map(card=>card.offsetTop);
@@ -169,13 +187,21 @@ function measure(){
   // A fixed layout viewport keeps browser toolbar movement out of the scroll mapping.
   const maxScroll=Math.max(1,$('main').offsetHeight-thread.clientHeight);
   const anchor=stage*.69;
+  // Leave room for the rising graph when the phone is held sideways.
+  const graphDelay=stage<w*.52 ? Math.min(layout.growth.height*.47,stage*.60) : Math.min(layout.growth.height*.36,stage*.44);
   function curve(id,points,at){
     const {top,height}=layout[id];
     const numbers=points.map((v,i)=>i%2?top+height*v:w*v);
     d+=' C '+numbers.join(' ');
-    line.setAttribute('d',d);
-    total=line.getTotalLength();
-    stops.push({scroll:Math.min(maxScroll,Math.max(stops[stops.length-1].scroll+1,top+height*at-anchor)),length:total});
+    // Each bend has its own stroke. Only the active bend needs repainting.
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d','M '+startPoint.join(' ')+' C '+numbers.join(' '));
+    startPoint=numbers.slice(-2);
+    line.appendChild(path);
+    const size=path.getTotalLength();
+    path.style.strokeDasharray=size+' '+size;
+    total+=size;
+    stops.push({scroll:Math.min(maxScroll,Math.max(stops[stops.length-1].scroll+1,top+height*at-anchor+(id==='growth'?graphDelay:0))),length:total,path,size});
   }
   const cx=mobile ? .092 : .11, cy=.35;
   const rx=mobile ? .058 : .062, ry=w*rx/layout.journey.height;
@@ -231,7 +257,7 @@ function measure(){
     const left=slopes[i-1]||slopes[0], right=slopes[i]||slopes[slopes.length-1];
     p.speed=2*left*right/(left+right);
   });
-  line.style.strokeDasharray=total+' '+total;
+
   paint();
 }
 function distanceAt(y){
@@ -245,8 +271,17 @@ function distanceAt(y){
 function paint(){
   const h=layout.edits.stage, y=Math.max(0,scrollY);
   const length=distanceAt(y);
-  line.style.strokeDashoffset=total-length;
-  const point=line.getPointAtLength(length);
+  let active=stops[1];
+  for(let i=1;i<stops.length;i++){
+    const bend=stops[i];
+    const drawn=Math.max(0,Math.min(bend.size,length-stops[i-1].length));
+    if(drawn>0)active=bend;
+    if(drawn===bend.drawn)continue;
+    if(!drawn||!bend.drawn)bend.path.style.visibility=drawn?'visible':'hidden';
+    bend.path.style.strokeDashoffset=bend.size-drawn;
+    bend.drawn=drawn;
+  }
+  const point=active.path.getPointAtLength(active.drawn);
   tip.setAttribute('cx',point.x);
   tip.setAttribute('cy',point.y);
   tip.style.opacity=length>8?1:0;
@@ -260,7 +295,7 @@ function paint(){
   const reveal=clamp((progress-.24)*3);
   $('.chart-preview').style.transform='translateY('+(1-reveal)*45+'%) rotate('+((1-reveal)*-9)+'deg)';
   $('.chart-preview').style.opacity=reveal;
-  const metricProgress=clamp((y+h-layout.metricTop)/Math.min(h*.65,innerWidth*.4));
+  const metricProgress=clamp((y+h-layout.metricTop)/Math.min(h*.65,layout.width*.4));
   const count=String(Math.round(metricProgress*films.length)).padStart(2,'0');
   if($('.metric strong').textContent!==count)$('.metric strong').textContent=count;
   const edge=y+h*.05;
@@ -270,18 +305,25 @@ function paint(){
   if(heading&&$('header>a').textContent!==heading)$('header>a').textContent=heading;
   $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
   const heroProgress=clamp(y/layout.home.height);
-  $('h1').style.transform='translate3d('+(-heroProgress*innerWidth*.53)+'px,0,0) rotate(-1deg)';
-  $('.portrait').style.transform='translate3d(0,'+heroProgress*layout.home.height*.025+'px,0)';
-  badges.forEach((badge,index)=>{
-    const [dx,dy]=drift[index];
-    badge.style.transform='translate3d('+heroProgress*innerWidth*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
-  });
+  if(heroProgress!==lastHero){
+    lastHero=heroProgress;
+    $('#home').classList.toggle('offscreen',heroProgress===1);
+    $('h1').style.transform='translate3d('+(-heroProgress*layout.width*.53)+'px,0,0) rotate(-1deg)';
+    $('.portrait').style.transform='translate3d(0,'+heroProgress*layout.home.height*.025+'px,0)';
+    badges.forEach((badge,index)=>{
+      const [dx,dy]=drift[index];
+      badge.style.transform='translate3d('+heroProgress*layout.width*dx+'px,'+(-heroProgress*layout.home.height*dy)+'px,0)';
+    });
+  }
   const entry=clamp((y+h-layout.journey.top)/(h*.7));
   $('#journey>div').style.transform='translateY('+(1-entry)*90+'px)';
   $('#journey aside').style.transform='translateY('+(1-entry)*160+'px)';
   const cards=clamp((y+h-layout.projects.top)/(h*.65));
   $('.grid').style.transform='translateY('+(1-cards)*90+'px)';
   const t=clamp((y-edits.top)/Math.max(1,edits.height-edits.stage));
+  if(t===lastGallery)return;
+  gallery.classList.toggle('moving',t>0&&t<1);
+  lastGallery=t;
   $('#edits h2').style.transform='translateX('+(.5-t)*12+'vw)';
   galleryCards.forEach((card,index)=>{
     const phase=clamp((t*edits.distance-edits.cardTops[index]+edits.stage*.75)/edits.stage);
@@ -301,7 +343,7 @@ if(window.ResizeObserver){
   const observer=new ResizeObserver(requestMeasure);
   for(const el of [gallery,$('#edits>div'),thread,...sections])observer.observe(el);
 }
-addEventListener('resize',requestMeasure);
+if(!window.ResizeObserver)addEventListener('resize',requestMeasure);
 addEventListener('pageshow',requestMeasure);
 addEventListener('load',requestMeasure);
 if(document.fonts)document.fonts.ready.then(requestMeasure);

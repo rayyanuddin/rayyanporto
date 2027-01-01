@@ -365,7 +365,13 @@ main{overflow:clip}
 #journey{padding-left:21vw}
 #growth span{top:21%}
 #growth strong{font-variant-numeric:tabular-nums}
-#edits .gallery button{will-change:transform}
+#edits .gallery.moving button{will-change:transform}
+#home.offscreen .icons i{animation-play-state:paused}
+#growth{isolation:isolate}
+@media(pointer:coarse){
+  #field span{touch-action:pan-y pinch-zoom}
+  .gallery button,.filmstrip button{touch-action:manipulation}
+}
 #home .portrait{clip-path:polygon(0 0,100% 0,100% 83%,0 82%)}
 @media(max-width:550px),(max-width:1100px) and (orientation:portrait){
   #journey{padding-left:19vw;padding-right:6vw;min-height:max(600px,83vh);min-height:max(600px,83svh);padding-top:105px}
@@ -429,3 +435,4 @@ dialog.reel video{width:100%;border-radius:12px;max-height:66vh;background:var(-
   .metric strong{font-size:38vw}
 }
 .metric strong{color:#ffeddf;letter-spacing:-.055em;text-shadow:none;filter:drop-shadow(.65vw .7vw 0 var(--ink))}
+#growth{box-shadow:0 2px 0 var(--cream)}
