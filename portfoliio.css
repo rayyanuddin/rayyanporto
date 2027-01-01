@@ -436,3 +436,5 @@ dialog.reel video{width:100%;border-radius:12px;max-height:66vh;background:var(-
 }
 .metric strong{color:#ffeddf;letter-spacing:-.055em;text-shadow:none;filter:drop-shadow(.65vw .7vw 0 var(--ink))}
 #growth{box-shadow:0 2px 0 var(--cream)}
+.entering header,.entering #home h1,.entering .portrait,.entering .icons i,
+.entering .intro>*,.entering .back,.entering #fold{opacity:0}

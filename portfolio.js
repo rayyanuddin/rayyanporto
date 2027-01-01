@@ -476,3 +476,42 @@ player.onclose=()=>{
 };
 $('#player footer button:first-child').onclick=()=>playFilm(filmIndex-1);
 $('#player footer button:last-child').onclick=()=>playFilm(filmIndex+1);
+
+// Run once on a fresh home load. Add the entrance to the live scroll transforms.
+async function enterPortfolio(){
+  const root=document.documentElement;
+  if(!root.classList.contains('entering'))return;
+  const portrait=new Image();
+  portrait.src='photo8888.png';
+  const loaded=portrait.decode ? portrait.decode().catch(()=>{}) : Promise.resolve();
+  const started=performance.now();
+  root.classList.remove('entering');
+  if(scrollY>8)return;
+
+  function drop(element,delay,duration,distance,bounce){
+    const options={delay,duration,fill:'backwards'};
+    element.animate([
+      {transform:'translateY(-'+distance+'px)',offset:0,easing:'cubic-bezier(.22,.68,.25,1)'},
+      {transform:'translateY('+bounce+'px)',offset:.73,easing:'ease-out'},
+      {transform:'translateY('+(-bounce*.23)+'px)',offset:.89,easing:'ease-in-out'},
+      {transform:'translateY(0)',offset:1}
+    ],{...options,composite:'add'});
+    element.animate([{opacity:0},{opacity:1,offset:.42},{opacity:1}],options);
+  }
+  const height=layout.home.height;
+  drop($('header'),0,580,105,3);
+  drop($('h1'),40,850,height*.48,7);
+  const photo=$('.portrait');
+  photo.style.opacity='0';
+  setTimeout(()=>photo.style.removeProperty('opacity'),1400);
+  const stagger=[290,440,350,510,570,220];
+  badges.forEach((badge,i)=>drop(badge,stagger[i],900,height,14));
+  [...$('.intro').children].forEach((el,i)=>drop(el,350+i*85,650,54,3));
+  for(const part of [$('.back'),$('#fold')]){
+    part.animate([{opacity:0},{opacity:1}],{delay:80,duration:550,fill:'backwards'});
+  }
+  await Promise.race([loaded,new Promise(resolve=>setTimeout(resolve,1200))]);
+  photo.style.removeProperty('opacity');
+  if(scrollY<height*.5)drop(photo,Math.max(0,130-(performance.now()-started)),1050,height,12);
+}
+enterPortfolio();
