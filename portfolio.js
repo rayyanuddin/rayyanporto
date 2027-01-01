@@ -481,12 +481,27 @@ $('#player footer button:last-child').onclick=()=>playFilm(filmIndex+1);
 async function enterPortfolio(){
   const root=document.documentElement;
   if(!root.classList.contains('entering'))return;
+  const photo=$('.portrait');
+  const source=photo.querySelector('image');
   const portrait=new Image();
-  portrait.src='photo8888.png';
-  const loaded=portrait.decode ? portrait.decode().catch(()=>{}) : Promise.resolve();
-  const started=performance.now();
+  portrait.fetchPriority='high';
+  portrait.src=source.getAttribute('href');
+  const ready=async()=>{
+    try{
+      await portrait.decode();
+    }catch{
+      // Keep the original PNG as a fallback for browsers without WebP.
+      if(!portrait.naturalWidth){
+        source.setAttribute('href','photo8888.png');
+        portrait.src='photo8888.png';
+        if(portrait.decode)await portrait.decode().catch(()=>{});
+      }
+    }
+  };
+  const loaded=ready();
   root.classList.remove('entering');
   if(scrollY>8)return;
+  root.classList.add('waiting-portrait');
 
   function drop(element,delay,duration,distance,bounce){
     const options={delay,duration,fill:'backwards'};
@@ -498,20 +513,22 @@ async function enterPortfolio(){
     ],{...options,composite:'add'});
     element.animate([{opacity:0},{opacity:1,offset:.42},{opacity:1}],options);
   }
-  const height=layout.home.height;
+  const height=Math.min(innerHeight,$("#home").clientHeight);
   drop($('header'),0,580,105,3);
   drop($('h1'),40,850,height*.48,7);
-  const photo=$('.portrait');
-  photo.style.opacity='0';
-  setTimeout(()=>photo.style.removeProperty('opacity'),1400);
-  const stagger=[290,440,350,510,570,220];
-  badges.forEach((badge,i)=>drop(badge,stagger[i],900,height,14));
   [...$('.intro').children].forEach((el,i)=>drop(el,350+i*85,650,54,3));
   for(const part of [$('.back'),$('#fold')]){
     part.animate([{opacity:0},{opacity:1}],{delay:80,duration:550,fill:'backwards'});
   }
-  await Promise.race([loaded,new Promise(resolve=>setTimeout(resolve,1200))]);
-  photo.style.removeProperty('opacity');
-  if(scrollY<height*.5)drop(photo,Math.max(0,130-(performance.now()-started)),1050,height,12);
+  // Launch all seven animations on one browser frame, regardless of download time.
+  await loaded;
+  await new Promise(requestAnimationFrame);
+  root.classList.remove('waiting-portrait');
+  if(scrollY>8||document.hidden)return;
+  const distance=Math.min(innerHeight,$('#home').clientHeight);
+  const bounce=Math.min(12,distance*.015);
+  drop(photo,0,1050,distance,bounce);
+  const stagger=[160,310,220,380,440,90];
+  badges.forEach((badge,i)=>drop(badge,stagger[i],900,distance,bounce*1.2));
 }
-enterPortfolio();
+enterPortfolio().catch(()=>document.documentElement.classList.remove('entering','waiting-portrait'));

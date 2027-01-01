@@ -438,3 +438,4 @@ dialog.reel video{width:100%;border-radius:12px;max-height:66vh;background:var(-
 #growth{box-shadow:0 2px 0 var(--cream)}
 .entering header,.entering #home h1,.entering .portrait,.entering .icons i,
 .entering .intro>*,.entering .back,.entering #fold{opacity:0}
+.waiting-portrait .portrait,.waiting-portrait .icons i{opacity:0}
