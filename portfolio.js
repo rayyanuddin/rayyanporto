@@ -15,26 +15,51 @@ const projects=[
   ['Town Barber',2,'town-barber','Local business','A responsive barbershop website with service listings, opening hours and quick access to directions and contact information.','React · React Router · Framer Motion'],
   ['My Portfolio',3,'portfolio','Interactive portfolio','A scroll-driven portfolio with a continuous SVG ribbon, filterable project gallery and interactive physics.','HTML · CSS · JavaScript · Matter.js','https://rayyanporto.vercel.app/']
 ];
+const films=[
+  ['coach','So You Just Coach?','Character transitions','0:22'],
+  ['departures','Departures','Motion graphics','0:07'],
+  ['vibe','The Vibe, the Place, the People','Split-screen montage','0:06'],
+  ['motivation','Too Much Motivation','Gym partner comedy','0:09'],
+  ['instagram','What We Do','Blu Media · Instagram','0:20','Dhc1AXGvLEB','What We Do.'],
+  ['lower','When Your Trainer Says “Lower”','Comedy edit','0:11'],
+  ['jump','Ready to Jump In?','Action edit','0:12','DhXBb11zKpn','Jump in?'],
+  ['speed','Hyperspeed Cameraman','Fast cuts','0:25','DhMuYxivP3W','Hyper<br>speed.'],
+  ['build','Let’s Build Together','Brand story','0:12','DhE9SaIPrNa','Let’s build.'],
+  ['agency','What Do We Actually Do?','Kinetic type','0:19','DhH5CvbuPE9','Creative agency.'],
+  ['brand','Is Your Brand Selling?','Motion graphics','0:16','DhevgHaPjD8','Is your brand selling?']
+];
 const modal=$('dialog');
 function openProject([title,,image,,description,stack,url]){
   const demo=url?'<a class="button" href="'+url+'" target="_blank" rel="noopener">'+(image==='blu-reels'?'Watch Reels':'Visit website')+'</a>':'';
   $('dialog>div').innerHTML='<img src="assets/'+image+'.jpg" alt="'+title+' preview"><div><h3 id="projectTitle">'+title+'</h3><p>'+description+'</p><small>'+stack+'</small>'+demo+'</div>';
   modal.classList.toggle('reel',image==='blu-reels');
+  if(image==='blu-reels'){
+    const clip=document.createElement('video');
+    clip.muted=true;
+    clip.loop=true;
+    clip.playsInline=true;
+    clip.controls=true;
+    clip.poster='reels/departures.jpg';
+    clip.src='reels/departures.mp4';
+    modal.querySelector('img').replaceWith(clip);
+    clip.play().catch(()=>{});
+  }
   modal.showModal();
 }
+modal.addEventListener('close',()=>{
+  const clip=modal.querySelector('video');
+  if(clip)clip.pause();
+});
 $('dialog button').onclick=()=>modal.close();
 modal.onclick=e=>{if(e.target===modal)modal.close()};
 projects.forEach(project=>{
   const [title,,image,subtitle]=project;
-  for(const target of ['.grid','.gallery']){
-    const card=document.createElement('button');
-    const preview='<img width="1100" height="660" src="assets/'+image+'.jpg" alt="">';
-    if(image==='blu-reels')card.classList.add('reel');
-    if(image==='academy')card.classList.add('academy');
-    card.innerHTML=preview+(target==='.grid'?'<b>'+title+'</b><small>'+subtitle+'</small>':'<small>'+title+'</small>');
-    card.onclick=()=>openProject(project);
-    $(target).append(card);
-  }
+  const card=document.createElement('button');
+  if(image==='blu-reels')card.classList.add('reel');
+  if(image==='academy')card.classList.add('academy');
+  card.innerHTML='<img width="1100" height="660" src="assets/'+image+'.jpg" alt=""><b>'+title+'</b><small>'+subtitle+'</small>';
+  card.onclick=()=>openProject(project);
+  $('.grid').append(card);
 });
 categories.forEach((name,i)=>{
   const tab=document.createElement('button');
@@ -62,13 +87,52 @@ instagram.href='https://www.instagram.com/blumedia.in/reels/';
 instagram.setAttribute('aria-label','Blu Media Instagram reels');
 instagram.innerHTML=$('.icons i[title="Instagram"]').innerHTML.replace(/insta/g,'journeyGradient');
 $('#journey').append(instagram);
+// Only load silent previews when a card approaches the visible part of the gallery.
+const visibleClips=new Set();
+function syncPreviews(){
+  document.querySelectorAll('.gallery video').forEach(clip=>{
+    if(!visibleClips.has(clip)||document.hidden||document.querySelector('dialog[open]')){
+      clip.pause();
+      return;
+    }
+    if(!clip.hasAttribute('src'))clip.src=clip.dataset.src;
+    clip.play().catch(()=>{});
+  });
+}
+const previews=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(entry.isIntersecting)visibleClips.add(entry.target);
+    else visibleClips.delete(entry.target);
+  }
+  syncPreviews();
+},{threshold:.1});
+document.addEventListener('visibilitychange',syncPreviews);
+for(const dialog of document.querySelectorAll('dialog')){
+  new MutationObserver(syncPreviews).observe(dialog,{attributes:true,attributeFilter:['open']});
+}
+for(const index of [0,1,2,3,5]){
+  const [file,title]=films[index];
+  const card=document.createElement('button');
+  card.innerHTML='<video muted playsinline loop preload="none" poster="reels/'+file+'.jpg" data-src="reels/'+file+'.mp4"></video><small>'+title+'</small>';
+  card.onclick=()=>playFilm(index);
+  gallery.append(card);
+  previews.observe(card.firstChild);
+}
+for(const [slot,image] of [[2,'blu'],[3,'Restaurant-'],[7,'academy']]){
+  const project=projects.find(item=>item[2]===image);
+  const card=document.createElement('button');
+  card.className='wide';
+  card.innerHTML='<img src="assets/'+image+'.jpg" alt=""><small>'+project[0]+'</small>';
+  card.onclick=()=>openProject(project);
+  gallery.insertBefore(card,gallery.children[slot]||null);
+}
 const galleryCards=[...gallery.children];
 let loopStart,loopEnd,chartStart,chartEnd;
 function measure(){
   const w=$('main').clientWidth, h=$('#home').offsetHeight;
   const mobile=getComputedStyle($('#home')).getPropertyValue('--stacked').trim()==='1';
   const stage=$('#edits>div').clientHeight;
-  const travel=Math.max(stage*1.3,gallery.offsetHeight-stage*.55);
+  const travel=Math.max(stage*1.3,gallery.offsetHeight-stage*.45);
   $('#edits').style.height=Math.round(stage+travel)+'px';
   const scale=mobile ? .68 : 1;
   const x=mobile ? .11 : .478;
@@ -98,6 +162,7 @@ function measure(){
   stops=[{scroll:0,length:0}];
   layout={};
   for(const el of sections)layout[el.id]={top:el.offsetTop,height:el.offsetHeight};
+  layout.metricTop=layout.results.top+$('.metric').offsetTop;
   layout.edits.stage=stage;
   layout.edits.cardTops=galleryCards.map(card=>card.offsetTop);
   layout.edits.distance=Math.max(0,gallery.offsetHeight-stage*.551);
@@ -195,10 +260,13 @@ function paint(){
   const reveal=clamp((progress-.24)*3);
   $('.chart-preview').style.transform='translateY('+(1-reveal)*45+'%) rotate('+((1-reveal)*-9)+'deg)';
   $('.chart-preview').style.opacity=reveal;
+  const metricProgress=clamp((y+h-layout.metricTop)/Math.min(h*.65,innerWidth*.4));
+  const count=String(Math.round(metricProgress*films.length)).padStart(2,'0');
+  if($('.metric strong').textContent!==count)$('.metric strong').textContent=count;
   const edge=y+h*.05;
   let label='home';
   for(const section of sections){if(layout[section.id].top>edge)break;label=section.id;}
-  const heading={home:'Rayyanuddin A',journey:'Journey',growth:'My work',results:'Experience',projects:'Projects',reels:'Reels',edits:'Gallery',skills:'Tools',contactme:'Contact'}[label];
+  const heading={home:'Rayyanuddin A',journey:'Journey',growth:'My work',results:'Experience',projects:'Projects',reels:'Reels',edits:'Edits',skills:'Tools',contactme:'Contact'}[label];
   if(heading&&$('header>a').textContent!==heading)$('header>a').textContent=heading;
   $('header').classList.toggle('dark',(edge>growth.top+growth.height*.7&&edge<edits.top)||(edge>edits.top+edits.height&&edge<contactme.top));
   const heroProgress=clamp(y/layout.home.height);
@@ -318,19 +386,6 @@ $('#drop').onclick=reset;
 }
 if(window.Matter)initTools();
 
-const films=[
-  ['coach','So You Just Coach?','Character transitions','0:22'],
-  ['departures','Departures','Motion graphics','0:07'],
-  ['vibe','The Vibe, the Place, the People','Split-screen montage','0:06'],
-  ['motivation','Too Much Motivation','Gym partner comedy','0:09'],
-  ['instagram','What We Do','Blu Media · Instagram','0:20','Dhc1AXGvLEB','What We Do.'],
-  ['lower','When Your Trainer Says “Lower”','Comedy edit','0:11'],
-  ['jump','Ready to Jump In?','Action edit','0:12','DhXBb11zKpn','Jump in?'],
-  ['speed','Hyperspeed Cameraman','Fast cuts','0:25','DhMuYxivP3W','Hyper<br>speed.'],
-  ['build','Let’s Build Together','Brand story','0:12','DhE9SaIPrNa','Let’s build.'],
-  ['agency','What Do We Actually Do?','Kinetic type','0:19','DhH5CvbuPE9','Creative agency.'],
-  ['brand','Is Your Brand Selling?','Motion graphics','0:16','DhevgHaPjD8','Is your brand selling?']
-];
 const player=$('#player');
 const video=$('#player video');
 

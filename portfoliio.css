@@ -400,3 +400,32 @@ main{overflow:clip}
 @media(max-width:760px),(pointer:coarse){
   .work-chevron{display:block;width:1.15em;height:1.15em;margin-left:.5em}
 }
+.socials{display:flex;gap:10px;margin-top:18px}
+.socials a{display:grid;place-items:center;width:clamp(40px,3.3vw,66px);aspect-ratio:1;border-radius:25%;background:#147aca;color:white;transition:transform .25s}
+.socials a:nth-child(2){background:linear-gradient(30deg,#ffad39,#f11972,#663be4)}
+.socials a:last-child{background:var(--violet)}
+.socials a:hover{transform:translateY(-4px)}
+.socials svg{width:65%;height:65%}
+.metric{display:flex;align-items:center;justify-content:center;gap:6vw;margin-top:5vw}
+.metric strong{font-size:29vw;letter-spacing:-.09em;line-height:1;font-variant-numeric:tabular-nums;color:var(--cream);-webkit-text-stroke:1.5px var(--ink);text-shadow:.65vw .7vw var(--ink)}
+.metric a{max-width:6em;font-size:4.4vw;line-height:.95;letter-spacing:-.06em}
+#edits h2{font-size:40vw}
+#edits .gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 3vw;gap:14svh 3vw}
+#edits .gallery button:nth-child(n){width:100%;align-self:center}
+#edits .gallery video{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;pointer-events:none;border-radius:1vw;background:var(--ink)}
+#edits .gallery .wide img{aspect-ratio:1.35;object-fit:cover}
+dialog.reel video{width:100%;border-radius:12px;max-height:66vh;background:var(--ink)}
+@media(min-width:1101px){
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.1vw}
+  .grid b{font-size:1.18vw}
+  .grid small{font-size:.93vw}
+  .grid img{aspect-ratio:1.94}
+  #projects h2{margin-bottom:2vw}
+}
+@media(max-width:760px),(max-width:1100px) and (orientation:portrait){
+  #edits .gallery{grid-template-columns:repeat(2,minmax(0,1fr));padding:0 6vw;gap:10svh 6vw}
+  dialog.reel video{max-height:35vh;margin-top:20px}
+  .metric a{font-size:6vw}
+  .metric strong{font-size:38vw}
+}
+.metric strong{color:#ffeddf;letter-spacing:-.055em;text-shadow:none;filter:drop-shadow(.65vw .7vw 0 var(--ink))}
